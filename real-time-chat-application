@@ -1,0 +1,238 @@
+import java.io.*;
+import java.net.*;
+import java.util.*;
+
+public class RealTimeChatApplication {
+
+    static ArrayList<ClientHandler> clients = new ArrayList<>();
+
+    // ================= SERVER =================
+
+    static class Server {
+
+        public static void startServer() {
+
+            try {
+                ServerSocket serverSocket = new ServerSocket(5000);
+
+                System.out.println("Chat Server Started...");
+                System.out.println("Waiting for clients...");
+
+                while (true) {
+
+                    Socket socket = serverSocket.accept();
+
+                    System.out.println("New user connected");
+
+                    ClientHandler client =
+                            new ClientHandler(socket);
+
+                    clients.add(client);
+
+                    Thread thread =
+                            new Thread(client);
+
+                    thread.start();
+                }
+
+            } catch (Exception e) {
+                System.out.println(e);
+            }
+        }
+    }
+
+
+    // ================= CLIENT HANDLER =================
+
+    static class ClientHandler implements Runnable {
+
+        Socket socket;
+        BufferedReader input;
+        PrintWriter output;
+        String username;
+
+
+        ClientHandler(Socket socket) {
+
+            this.socket = socket;
+
+            try {
+
+                input = new BufferedReader(
+                        new InputStreamReader(
+                        socket.getInputStream()));
+
+                output = new PrintWriter(
+                        socket.getOutputStream(),
+                        true);
+
+
+                output.println("Enter your name:");
+
+                username = input.readLine();
+
+                broadcast(username +
+                        " joined the chat");
+
+
+            } catch(Exception e) {
+
+                System.out.println(e);
+            }
+        }
+
+
+        public void run() {
+
+            try {
+
+                String message;
+
+                while((message =
+                        input.readLine()) != null) {
+
+
+                    System.out.println(
+                            username + ": " + message);
+
+
+                    broadcast(username +
+                            ": " + message);
+                }
+
+
+            } catch(Exception e) {
+
+                broadcast(username +
+                        " left the chat");
+
+                clients.remove(this);
+            }
+        }
+
+
+        void sendMessage(String message) {
+
+            output.println(message);
+        }
+    }
+
+
+    static void broadcast(String message) {
+
+        for(ClientHandler client : clients) {
+
+            client.sendMessage(message);
+        }
+    }
+
+
+
+    // ================= CLIENT =================
+
+    static class Client {
+
+
+        public static void startClient() {
+
+            try {
+
+                Socket socket =
+                        new Socket("localhost",5000);
+
+
+                BufferedReader serverInput =
+                        new BufferedReader(
+                        new InputStreamReader(
+                        socket.getInputStream()));
+
+
+                PrintWriter serverOutput =
+                        new PrintWriter(
+                        socket.getOutputStream(),
+                        true);
+
+
+                BufferedReader keyboard =
+                        new BufferedReader(
+                        new InputStreamReader(
+                        System.in));
+
+
+                Thread receive = new Thread(() -> {
+
+                    try {
+
+                        String message;
+
+                        while((message =
+                                serverInput.readLine())
+                                != null) {
+
+                            System.out.println(message);
+                        }
+
+                    } catch(Exception e) {
+
+                        System.out.println(e);
+                    }
+
+                });
+
+
+                receive.start();
+
+
+                String message;
+
+                while(true) {
+
+                    message = keyboard.readLine();
+
+                    serverOutput.println(message);
+                }
+
+
+            } catch(Exception e) {
+
+                System.out.println(e);
+            }
+        }
+    }
+
+
+
+    // ================= MAIN =================
+
+    public static void main(String[] args) {
+
+
+        Scanner sc = new Scanner(System.in);
+
+
+        System.out.println(
+                "===== Real Time Chat Application =====");
+
+        System.out.println("1. Start Server");
+        System.out.println("2. Join Chat");
+
+
+        System.out.print("Choose option: ");
+
+        int choice = sc.nextInt();
+
+
+        if(choice == 1) {
+
+            Server.startServer();
+
+        } else if(choice == 2) {
+
+            Client.startClient();
+
+        } else {
+
+            System.out.println("Invalid choice");
+        }
+    }
+}
